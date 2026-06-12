@@ -1,0 +1,10 @@
+{
+  "name": "mini-qr-ordering-system",
+  "version": "1.0.0",
+  "description": "Mini QR Ordering System Monorepo",
+  "scripts": {
+    "install:backend": "npm install --prefix backend",
+    "dev:backend": "npm run dev --prefix backend",
+    "start:backend": "npm start --prefix backend"
+  }
+}
