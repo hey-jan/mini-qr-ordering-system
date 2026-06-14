@@ -1,0 +1,477 @@
+import React, { useState } from 'react';
+import { useCart } from '../context/CartContext';
+import { X, CreditCard, Smartphone, Banknote, Loader2, CheckCircle2, XCircle } from 'lucide-react';
+
+interface CheckoutModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onOrderSuccess: (orderId: string) => void;
+}
+
+type PaymentStep = 'form' | 'simulating' | 'success' | 'failure';
+
+export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose, onOrderSuccess }) => {
+  const { cart, tableNumber, cartTotal, clearCart } = useCart();
+
+  // Form states
+  const [customerName, setCustomerName] = useState('');
+  const [notes, setNotes] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'gcash' | 'card' | 'cash'>('gcash');
+  const [manualTableNumber, setManualTableNumber] = useState(tableNumber ? tableNumber.toString() : '');
+
+  // Simulation states
+  const [step, setStep] = useState<PaymentStep>('form');
+  const [simulateSuccess, setSimulateSuccess] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [placedOrderId, setPlacedOrderId] = useState('');
+
+  if (!isOpen) return null;
+
+  const tax = cartTotal * 0.12;
+  const serviceCharge = cartTotal * 0.05;
+  const finalTotal = cartTotal + tax + serviceCharge;
+
+  const handleSubmitOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    const table = tableNumber || parseInt(manualTableNumber, 10);
+    if (!table || isNaN(table)) {
+      alert('Please specify your table number.');
+      return;
+    }
+
+    if (!customerName.trim()) {
+      alert('Please enter your name.');
+      return;
+    }
+
+    // Determine path based on payment method
+    if (paymentMethod === 'cash') {
+      // Cash payment bypasses electronic simulation
+      await createOrder('pending');
+    } else {
+      // GCash or Card goes to simulation screen
+      setStep('simulating');
+      // Simulate gateway load
+      setTimeout(async () => {
+        if (simulateSuccess) {
+          await createOrder('paid');
+        } else {
+          setStep('failure');
+          setErrorMessage('Transaction declined by the card issuer/GCash wallet limits.');
+        }
+      }, 2500);
+    }
+  };
+
+  const createOrder = async (finalPaymentStatus: 'paid' | 'pending') => {
+    setIsSubmitting(true);
+    const table = tableNumber || parseInt(manualTableNumber, 10);
+    
+    const orderPayload = {
+      table_number: table,
+      customer_name: customerName,
+      payment_method: paymentMethod,
+      notes: notes,
+      items: cart.map(item => ({
+        product_id: item.product.id,
+        quantity: item.quantity
+      }))
+    };
+
+    try {
+      // 1. Submit order to backend
+      const response = await fetch('http://localhost:5000/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(orderPayload)
+      });
+
+      if (!response.ok) {
+        const errData = await response.json();
+        throw new Error(errData.error || 'Failed to place order.');
+      }
+
+      const orderData = await response.json();
+      const orderId = orderData.order_id;
+      setPlacedOrderId(orderId);
+
+      // 2. If payment was successful, update payment status in database
+      if (finalPaymentStatus === 'paid') {
+        const updateResponse = await fetch(`http://localhost:5000/api/orders/${orderId}/status`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ payment_status: 'paid' })
+        });
+        if (!updateResponse.ok) {
+          console.error('Failed to update payment status to paid.');
+        }
+      }
+
+      // 3. Complete checkout
+      clearCart();
+      setStep('success');
+    } catch (err: any) {
+      console.error(err);
+      setErrorMessage(err.message || 'Server connection error.');
+      setStep('failure');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleFinish = () => {
+    onOrderSuccess(placedOrderId);
+    onClose();
+  };
+
+  const formatPrice = (price: number) => {
+    return price.toLocaleString('en-PH', { style: 'currency', currency: 'PHP' });
+  };
+
+  return (
+    <div 
+      className="animate-fade-in"
+      style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        background: 'rgba(0, 0, 0, 0.8)',
+        backdropFilter: 'blur(6px)',
+        zIndex: 600,
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: '1rem'
+      }}
+    >
+      <div 
+        className="glass"
+        style={{
+          width: '100%',
+          maxWidth: '440px',
+          borderRadius: 'var(--radius-lg)',
+          overflow: 'hidden',
+          boxShadow: 'var(--shadow-lg)',
+          display: 'flex',
+          flexDirection: 'column',
+          maxHeight: '90vh'
+        }}
+      >
+        {/* Header (Forms Step only) */}
+        {step === 'form' && (
+          <div style={{ padding: '1.25rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 style={{ fontSize: '1.2rem', fontWeight: '600' }}>Order Checkout</h2>
+            <button 
+              className="btn btn-secondary btn-icon" 
+              onClick={onClose}
+              style={{ width: '32px', height: '32px' }}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
+        <div style={{ padding: '1.5rem', overflowY: 'auto', flexGrow: 1 }}>
+          
+          {/* STEP 1: FORM */}
+          {step === 'form' && (
+            <form onSubmit={handleSubmitOrder} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {/* Table Number */}
+              <div className="form-group">
+                <label className="form-label">Table Number</label>
+                {tableNumber ? (
+                  <input 
+                    type="text" 
+                    className="form-control" 
+                    value={`Table ${tableNumber} (Locked from QR)`} 
+                    disabled
+                    style={{ background: 'rgba(255,255,255,0.03)', color: 'var(--primary)', borderColor: 'var(--primary)', fontWeight: '600' }}
+                  />
+                ) : (
+                  <input 
+                    type="number" 
+                    className="form-control" 
+                    placeholder="Enter table number (e.g. 5)"
+                    value={manualTableNumber} 
+                    onChange={(e) => setManualTableNumber(e.target.value)}
+                    required
+                  />
+                )}
+              </div>
+
+              {/* Customer Name */}
+              <div className="form-group">
+                <label className="form-label">Your Name</label>
+                <input 
+                  type="text" 
+                  className="form-control" 
+                  placeholder="Enter your name"
+                  value={customerName} 
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  required
+                />
+              </div>
+
+              {/* Special Notes */}
+              <div className="form-group">
+                <label className="form-label">Special Notes / Requests</label>
+                <textarea 
+                  className="form-control" 
+                  placeholder="e.g. Allergy to peanuts, no ice, extra napkins..."
+                  rows={2}
+                  value={notes} 
+                  onChange={(e) => setNotes(e.target.value)}
+                  style={{ resize: 'none' }}
+                />
+              </div>
+
+              {/* Payment Methods */}
+              <div className="form-group">
+                <label className="form-label">Payment Method</label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  
+                  {/* GCash */}
+                  <label 
+                    style={{ 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      gap: '0.75rem', 
+                      padding: '0.75rem 1rem', 
+                      borderRadius: 'var(--radius-md)', 
+                      border: `1px solid ${paymentMethod === 'gcash' ? 'var(--primary)' : 'var(--border)'}`,
+                      background: paymentMethod === 'gcash' ? 'rgba(197, 168, 128, 0.05)' : 'var(--bg-input)',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease'
+                    }}
+                  >
+                    <input 
+                      type="radio" 
+                      name="payment" 
+                      checked={paymentMethod === 'gcash'} 
+                      onChange={() => setPaymentMethod('gcash')}
+                      style={{ accentColor: 'var(--primary)' }}
+                    />
+                    <Smartphone size={18} style={{ color: '#0055EE' }} />
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      <span style={{ fontSize: '0.9rem', fontWeight: '600' }}>GCash (E-Wallet)</span>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Instant simulated checkout</span>
+                    </div>
+                  </label>
+
+                  {/* Credit/Debit Card */}
+                  <label 
+                    style={{ 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      gap: '0.75rem', 
+                      padding: '0.75rem 1rem', 
+                      borderRadius: 'var(--radius-md)', 
+                      border: `1px solid ${paymentMethod === 'card' ? 'var(--primary)' : 'var(--border)'}`,
+                      background: paymentMethod === 'card' ? 'rgba(197, 168, 128, 0.05)' : 'var(--bg-input)',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease'
+                    }}
+                  >
+                    <input 
+                      type="radio" 
+                      name="payment" 
+                      checked={paymentMethod === 'card'} 
+                      onChange={() => setPaymentMethod('card')}
+                      style={{ accentColor: 'var(--primary)' }}
+                    />
+                    <CreditCard size={18} style={{ color: 'var(--primary)' }} />
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      <span style={{ fontSize: '0.9rem', fontWeight: '600' }}>Credit / Debit Card</span>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Visa, Mastercard, JCB</span>
+                    </div>
+                  </label>
+
+                  {/* Cash */}
+                  <label 
+                    style={{ 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      gap: '0.75rem', 
+                      padding: '0.75rem 1rem', 
+                      borderRadius: 'var(--radius-md)', 
+                      border: `1px solid ${paymentMethod === 'cash' ? 'var(--primary)' : 'var(--border)'}`,
+                      background: paymentMethod === 'cash' ? 'rgba(197, 168, 128, 0.05)' : 'var(--bg-input)',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease'
+                    }}
+                  >
+                    <input 
+                      type="radio" 
+                      name="payment" 
+                      checked={paymentMethod === 'cash'} 
+                      onChange={() => setPaymentMethod('cash')}
+                      style={{ accentColor: 'var(--primary)' }}
+                    />
+                    <Banknote size={18} style={{ color: 'var(--success)' }} />
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      <span style={{ fontSize: '0.9rem', fontWeight: '600' }}>Cash on Delivery / Counter</span>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Pay when served or at the register</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              {/* Simulation Toggle Option (Only for GCash / Card) */}
+              {paymentMethod !== 'cash' && (
+                <div 
+                  style={{ 
+                    padding: '0.75rem', 
+                    borderRadius: 'var(--radius-md)', 
+                    background: 'rgba(245, 158, 11, 0.05)', 
+                    border: '1px solid rgba(245, 158, 11, 0.15)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginTop: '0.25rem'
+                  }}
+                >
+                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    <span style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--warning)' }}>Simulate Payment Outcome</span>
+                    <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Toggle for interview demo</span>
+                  </div>
+                  <label style={{ position: 'relative', display: 'inline-block', width: '40px', height: '20px' }}>
+                    <input 
+                      type="checkbox" 
+                      checked={simulateSuccess} 
+                      onChange={(e) => setSimulateSuccess(e.target.checked)}
+                      style={{ opacity: 0, width: 0, height: 0 }}
+                    />
+                    <span style={{
+                      position: 'absolute', cursor: 'pointer', top: 0, left: 0, right: 0, bottom: 0,
+                      backgroundColor: simulateSuccess ? 'var(--success)' : 'var(--danger)',
+                      transition: '.3s', borderRadius: '20px'
+                    }}>
+                      <span style={{
+                        position: 'absolute', content: '""', height: '14px', width: '14px', left: simulateSuccess ? '22px' : '4px', bottom: '3px',
+                        backgroundColor: 'white', transition: '.3s', borderRadius: '50%'
+                      }} />
+                    </span>
+                  </label>
+                </div>
+              )}
+
+              {/* Submit Buttons */}
+              <button 
+                type="submit" 
+                className="btn btn-primary"
+                disabled={isSubmitting}
+                style={{ width: '100%', padding: '0.9rem', marginTop: '0.5rem', gap: '0.5rem' }}
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" /> Placing Order...
+                  </>
+                ) : (
+                  `Place Order (${formatPrice(finalTotal)})`
+                )}
+              </button>
+            </form>
+          )}
+
+          {/* STEP 2: SIMULATING */}
+          {step === 'simulating' && (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '3rem 1rem', textAlign: 'center', gap: '1.5rem' }}>
+              <div style={{ position: 'relative' }}>
+                <Loader2 size={64} className="animate-spin" style={{ color: 'var(--primary)' }} />
+                <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }}>
+                  {paymentMethod === 'gcash' ? <Smartphone size={24} style={{ color: '#0055EE' }} /> : <CreditCard size={24} style={{ color: 'var(--primary)' }} />}
+                </div>
+              </div>
+              <div>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: '600', marginBottom: '0.5rem' }}>
+                  Processing {paymentMethod === 'gcash' ? 'GCash' : 'Card'} Payment...
+                </h3>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                  Do not refresh this page or close your browser. We are connecting to the secure gateway.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: SUCCESS */}
+          {step === 'success' && (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem 1rem', textAlign: 'center', gap: '1.25rem' }}>
+              <CheckCircle2 size={64} style={{ color: 'var(--success)' }} />
+              <div>
+                <h3 className="serif-title" style={{ fontSize: '1.4rem', color: 'var(--success)', marginBottom: '0.5rem' }}>
+                  Order Placed Successfully!
+                </h3>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                  Your order has been sent to the kitchen.
+                </p>
+                <div style={{
+                  background: 'rgba(255,255,255,0.02)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '1rem',
+                  marginTop: '1.25rem',
+                  fontSize: '0.8rem',
+                  textAlign: 'left'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>Order ID:</span>
+                    <span style={{ color: 'var(--text-primary)', fontWeight: '600' }}>{placedOrderId.substring(0, 8)}...</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>Payment Method:</span>
+                    <span style={{ color: 'var(--text-primary)', fontWeight: '600', textTransform: 'uppercase' }}>{paymentMethod}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>Payment Status:</span>
+                    <span className="badge badge-success" style={{ padding: '0.1rem 0.4rem', fontSize: '0.65rem' }}>
+                      {paymentMethod === 'cash' ? 'Pending' : 'PAID'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <button className="btn btn-primary" onClick={handleFinish} style={{ width: '100%', padding: '0.8rem' }}>
+                Done
+              </button>
+            </div>
+          )}
+
+          {/* STEP 4: FAILURE */}
+          {step === 'failure' && (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem 1rem', textAlign: 'center', gap: '1.25rem' }}>
+              <XCircle size={64} style={{ color: 'var(--danger)' }} />
+              <div>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: '600', color: 'var(--danger)', marginBottom: '0.5rem' }}>
+                  Payment Simulation Failed
+                </h3>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+                  {errorMessage}
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: '0.5rem', width: '100%' }}>
+                <button 
+                  className="btn btn-secondary" 
+                  onClick={() => setStep('form')}
+                  style={{ flexGrow: 1, padding: '0.8rem' }}
+                >
+                  Try Again
+                </button>
+                <button 
+                  className="btn btn-danger" 
+                  onClick={onClose}
+                  style={{ flexGrow: 1, padding: '0.8rem' }}
+                >
+                  Cancel Order
+                </button>
+              </div>
+            </div>
+          )}
+
+        </div>
+      </div>
+    </div>
+  );
+};
