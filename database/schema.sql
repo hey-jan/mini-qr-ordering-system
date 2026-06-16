@@ -4,6 +4,12 @@
 CREATE DATABASE IF NOT EXISTS `qr_ordering`;
 USE `qr_ordering`;
 
+-- Drop existing tables in reverse order of foreign key dependencies
+DROP TABLE IF EXISTS `order_items`;
+DROP TABLE IF EXISTS `orders`;
+DROP TABLE IF EXISTS `products`;
+DROP TABLE IF EXISTS `users`;
+
 -- 1. Products Table
 CREATE TABLE IF NOT EXISTS `products` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,
@@ -40,6 +46,15 @@ CREATE TABLE IF NOT EXISTS `order_items` (
   FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 4. Users Table (Admin accounts)
+CREATE TABLE IF NOT EXISTS `users` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `username` VARCHAR(50) UNIQUE NOT NULL,
+  `password_hash` VARCHAR(255) NOT NULL,
+  `role` VARCHAR(20) DEFAULT 'admin',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Seeding Products (Mock Data)
 INSERT INTO `products` (`name`, `description`, `price`, `category`, `image_url`, `is_available`) VALUES
 ('Signature Angus Burger', '100% flame-grilled Angus beef patty, melted cheddar, house sauce, caramelized onions, toasted brioche bun.', 280.00, 'Burgers', 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80', 1),
@@ -50,3 +65,7 @@ INSERT INTO `products` (`name`, `description`, `price`, `category`, `image_url`,
 ('Cold Brew Coffee Tonic', '24-hour slow steeped single-origin cold brew, premium tonic water, citrus twist.', 140.00, 'Drinks', 'https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=600&auto=format&fit=crop&q=80', 1),
 ('Chocolate Lava Fondant', 'Warm Belgian chocolate cake with a molten liquid center, served with single-origin vanilla bean gelato.', 180.00, 'Desserts', 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=600&auto=format&fit=crop&q=80', 1),
 ('Fresh Mint Lemonade', 'Freshly squeezed lemons, crushed garden mint leaves, organic honey, and sparkling soda.', 110.00, 'Drinks', 'https://images.unsplash.com/photo-1534353436294-0dbd4bdac845?w=600&auto=format&fit=crop&q=80', 1);
+
+-- Seeding Default Admin Account (password is 'admin123')
+INSERT INTO `users` (`username`, `password_hash`, `role`) VALUES
+('admin', '0f55fff21ca000a95cf1910c27aa25da:a27dedd49614170d536d7b2bb7c11064ae42650829c537deb8268a4021a58e633d56b67c49bdbd35239a31e60b008e17ab6c793889d58e915d4d7d35ffbb91c1', 'admin');
