@@ -13,6 +13,7 @@ app.use(express.json());
 // Routes
 app.use('/api/products', require('./routes/products'));
 app.use('/api/orders', require('./routes/orders'));
+app.use('/api/auth', require('./routes/auth'));
 
 // Base Route
 app.get('/', (req, res) => {

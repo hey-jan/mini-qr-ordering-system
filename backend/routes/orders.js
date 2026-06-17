@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const crypto = require('crypto');
+const { authMiddleware } = require('../utils/auth');
 
 // @route   POST /api/orders
 // @desc    Submit a new customer order (calculates totals and saves atomically)
@@ -114,8 +115,8 @@ router.post('/', async (req, res) => {
 
 // @route   GET /api/orders
 // @desc    Get all orders with items (for Admin dashboard)
-// @access  Public (Admin console simplified check)
-router.get('/', async (req, res) => {
+// @access  Private (Requires Authentication)
+router.get('/', authMiddleware, async (req, res) => {
   try {
     const queryStr = `
       SELECT 
@@ -169,8 +170,8 @@ router.get('/', async (req, res) => {
 
 // @route   PUT /api/orders/:id/status
 // @desc    Update order or payment status
-// @access  Public (Admin actions)
-router.put('/:id/status', async (req, res) => {
+// @access  Private (Requires Authentication)
+router.put('/:id/status', authMiddleware, async (req, res) => {
   const { id } = req.params;
   const { order_status, payment_status } = req.body;
 
