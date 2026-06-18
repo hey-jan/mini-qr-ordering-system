@@ -3,7 +3,12 @@ import type { Order } from '../types';
 import { RefreshCw, Check, AlertCircle, Ban, QrCode, Download } from 'lucide-react';
 import QRCode from 'qrcode';
 
-export const AdminDashboard: React.FC = () => {
+interface AdminDashboardProps {
+  adminToken: string;
+  onLogout: () => void;
+}
+
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({ adminToken, onLogout }) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -17,7 +22,15 @@ export const AdminDashboard: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch('http://localhost:5000/api/orders');
+      const response = await fetch('http://localhost:5000/api/orders', {
+        headers: {
+          'Authorization': `Bearer ${adminToken}`
+        }
+      });
+      if (response.status === 401) {
+        onLogout();
+        return;
+      }
       if (!response.ok) {
         throw new Error('Failed to retrieve orders.');
       }
@@ -79,10 +92,17 @@ export const AdminDashboard: React.FC = () => {
     try {
       const response = await fetch(`http://localhost:5000/api/orders/${orderId}/status`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${adminToken}`
+        },
         body: JSON.stringify(updates)
       });
       
+      if (response.status === 401) {
+        onLogout();
+        return;
+      }
       if (!response.ok) {
         throw new Error('Failed to update status.');
       }
@@ -116,10 +136,15 @@ export const AdminDashboard: React.FC = () => {
           <h1 className="serif-title" style={{ fontSize: '2rem' }}>Admin Order Console</h1>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Manage active dining orders and update payment statuses.</p>
         </div>
-        <button className="btn btn-secondary" onClick={fetchOrders} disabled={loading} style={{ gap: '0.5rem' }}>
-          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-          Refresh Queue
-        </button>
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <button className="btn btn-secondary" onClick={fetchOrders} disabled={loading} style={{ gap: '0.5rem' }}>
+            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+            Refresh Queue
+          </button>
+          <button className="btn btn-danger" onClick={onLogout} style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}>
+            Log Out
+          </button>
+        </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 340px', gap: '2rem', alignItems: 'start' }} className="admin-responsive-grid">
