@@ -42,6 +42,19 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tableParam = params.get('table');
+    if (tableParam && !isNaN(Number(tableParam))) {
+      const parsed = parseInt(tableParam, 10);
+      setTableNumber(parsed);
+      
+      // Clean up the URL query parameter to keep URL clean
+      const newUrl = window.location.origin + window.location.pathname;
+      window.history.replaceState({}, document.title, newUrl);
+    }
+  }, []);
+
+  useEffect(() => {
     localStorage.setItem('qr_cart', JSON.stringify(cart));
   }, [cart]);
 

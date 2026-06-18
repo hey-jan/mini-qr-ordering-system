@@ -107,7 +107,7 @@ export const Menu: React.FC = () => {
 
       {/* Skeletons or Content Grid */}
       {loading ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '1rem', width: '100%' }}>
+        <div className="product-grid">
           {[1, 2, 4, 6].map((i) => (
             <div 
               key={i} 
@@ -160,7 +160,7 @@ export const Menu: React.FC = () => {
           <p style={{ fontSize: '0.95rem' }}>No dishes found matching your criteria.</p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '1rem', width: '100%' }}>
+        <div className="product-grid">
           {filteredProducts.map((product) => (
             <ProductCard
               key={product.id}
