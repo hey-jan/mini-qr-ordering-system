@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useCart } from '../context/CartContext';
 import { X, CreditCard, Smartphone, Banknote, Loader2, CheckCircle2, XCircle } from 'lucide-react';
 
@@ -6,11 +6,22 @@ interface CheckoutModalProps {
   isOpen: boolean;
   onClose: () => void;
   onOrderSuccess: (orderId: string) => void;
+  desktopCheckoutData?: {
+    customerName: string;
+    notes: string;
+    paymentMethod: 'gcash' | 'card' | 'cash';
+    manualTableNumber: string;
+  } | null;
 }
 
 type PaymentStep = 'form' | 'simulating' | 'success' | 'failure';
 
-export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose, onOrderSuccess }) => {
+export const CheckoutModal: React.FC<CheckoutModalProps> = ({ 
+  isOpen, 
+  onClose, 
+  onOrderSuccess,
+  desktopCheckoutData = null 
+}) => {
   const { cart, tableNumber, cartTotal, clearCart } = useCart();
 
   // Form states
@@ -21,10 +32,42 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose, o
 
   // Simulation states
   const [step, setStep] = useState<PaymentStep>('form');
-  const [simulateSuccess, setSimulateSuccess] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [placedOrderId, setPlacedOrderId] = useState('');
+
+  // Handle desktop pre-fill and auto-open simulation
+  useEffect(() => {
+    if (isOpen && desktopCheckoutData) {
+      setCustomerName(desktopCheckoutData.customerName);
+      setNotes(desktopCheckoutData.notes);
+      setPaymentMethod(desktopCheckoutData.paymentMethod);
+      setManualTableNumber(desktopCheckoutData.manualTableNumber);
+      
+      const table = tableNumber || parseInt(desktopCheckoutData.manualTableNumber, 10);
+
+      if (desktopCheckoutData.paymentMethod === 'cash') {
+        // Immediate submit for cash
+        createOrderWithDetails(
+          desktopCheckoutData.customerName,
+          desktopCheckoutData.notes,
+          desktopCheckoutData.paymentMethod,
+          table,
+          'pending'
+        );
+      } else {
+        // Open the interactive simulator screen directly
+        setStep('simulating');
+      }
+    } else if (isOpen) {
+      // Regular mobile modal initialization
+      setStep('form');
+      setCustomerName('');
+      setNotes('');
+      setPaymentMethod('gcash');
+      setManualTableNumber(tableNumber ? tableNumber.toString() : '');
+    }
+  }, [isOpen, desktopCheckoutData]);
 
   if (!isOpen) return null;
 
@@ -49,31 +92,37 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose, o
     // Determine path based on payment method
     if (paymentMethod === 'cash') {
       // Cash payment bypasses electronic simulation
-      await createOrder('pending');
+      await createOrderWithDetails(customerName, notes, paymentMethod, table, 'pending');
     } else {
-      // GCash or Card goes to simulation screen
+      // GCash or Card goes to secure simulator screen
       setStep('simulating');
-      // Simulate gateway load
-      setTimeout(async () => {
-        if (simulateSuccess) {
-          await createOrder('paid');
-        } else {
-          setStep('failure');
-          setErrorMessage('Transaction declined by the card issuer/GCash wallet limits.');
-        }
-      }, 2500);
     }
   };
 
-  const createOrder = async (finalPaymentStatus: 'paid' | 'pending') => {
-    setIsSubmitting(true);
+  const handleAuthorizePayment = async () => {
     const table = tableNumber || parseInt(manualTableNumber, 10);
+    await createOrderWithDetails(customerName, notes, paymentMethod, table, 'paid');
+  };
+
+  const handleDeclinePayment = () => {
+    setStep('failure');
+    setErrorMessage('Transaction declined by the payment wallet / card issuer authorization gateway.');
+  };
+
+  const createOrderWithDetails = async (
+    name: string,
+    noteText: string,
+    payMethod: 'gcash' | 'card' | 'cash',
+    tableNo: number,
+    finalPaymentStatus: 'paid' | 'pending'
+  ) => {
+    setIsSubmitting(true);
     
     const orderPayload = {
-      table_number: table,
-      customer_name: customerName,
-      payment_method: paymentMethod,
-      notes: notes,
+      table_number: tableNo,
+      customer_name: name,
+      payment_method: payMethod,
+      notes: noteText,
       items: cart.map(item => ({
         product_id: item.product.id,
         quantity: item.quantity
@@ -180,6 +229,45 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose, o
           {/* STEP 1: FORM */}
           {step === 'form' && (
             <form onSubmit={handleSubmitOrder} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              
+              {/* Items Selected Summary */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                <h4 style={{ fontSize: '0.75rem', color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 600, borderBottom: '1px dashed var(--border)', paddingBottom: '0.25rem' }}>
+                  Items Selected
+                </h4>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '160px', overflowY: 'auto', paddingRight: '0.25rem' }}>
+                  {cart.map((item) => (
+                    <div 
+                      key={item.product.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.75rem',
+                        background: 'rgba(255, 255, 255, 0.02)',
+                        border: '1px solid var(--border)',
+                        borderRadius: 'var(--radius-sm)',
+                        padding: '0.4rem 0.5rem'
+                      }}
+                    >
+                      <img 
+                        src={item.product.image_url} 
+                        alt={item.product.name} 
+                        style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '4px' }}
+                      />
+                      <div style={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
+                        <span style={{ fontSize: '0.8rem', fontWeight: '600' }}>{item.product.name}</span>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                          Qty: {item.quantity} × {formatPrice(item.product.price)}
+                        </span>
+                      </div>
+                      <span style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--primary)' }}>
+                        {formatPrice(item.product.price * item.quantity)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               {/* Table Number */}
               <div className="form-group">
                 <label className="form-label">Table Number</label>
@@ -243,7 +331,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose, o
                       padding: '0.75rem 1rem', 
                       borderRadius: 'var(--radius-md)', 
                       border: `1px solid ${paymentMethod === 'gcash' ? 'var(--primary)' : 'var(--border)'}`,
-                      background: paymentMethod === 'gcash' ? 'rgba(197, 168, 128, 0.05)' : 'var(--bg-input)',
+                      background: paymentMethod === 'gcash' ? 'rgba(212, 175, 55, 0.05)' : 'var(--bg-input)',
                       cursor: 'pointer',
                       transition: 'all 0.2s ease'
                     }}
@@ -271,7 +359,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose, o
                       padding: '0.75rem 1rem', 
                       borderRadius: 'var(--radius-md)', 
                       border: `1px solid ${paymentMethod === 'card' ? 'var(--primary)' : 'var(--border)'}`,
-                      background: paymentMethod === 'card' ? 'rgba(197, 168, 128, 0.05)' : 'var(--bg-input)',
+                      background: paymentMethod === 'card' ? 'rgba(212, 175, 55, 0.05)' : 'var(--bg-input)',
                       cursor: 'pointer',
                       transition: 'all 0.2s ease'
                     }}
@@ -299,7 +387,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose, o
                       padding: '0.75rem 1rem', 
                       borderRadius: 'var(--radius-md)', 
                       border: `1px solid ${paymentMethod === 'cash' ? 'var(--primary)' : 'var(--border)'}`,
-                      background: paymentMethod === 'cash' ? 'rgba(197, 168, 128, 0.05)' : 'var(--bg-input)',
+                      background: paymentMethod === 'cash' ? 'rgba(212, 175, 55, 0.05)' : 'var(--bg-input)',
                       cursor: 'pointer',
                       transition: 'all 0.2s ease'
                     }}
@@ -320,45 +408,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose, o
                 </div>
               </div>
 
-              {/* Simulation Toggle Option (Only for GCash / Card) */}
-              {paymentMethod !== 'cash' && (
-                <div 
-                  style={{ 
-                    padding: '0.75rem', 
-                    borderRadius: 'var(--radius-md)', 
-                    background: 'rgba(245, 158, 11, 0.05)', 
-                    border: '1px solid rgba(245, 158, 11, 0.15)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    marginTop: '0.25rem'
-                  }}
-                >
-                  <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <span style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--warning)' }}>Simulate Payment Outcome</span>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Toggle for interview demo</span>
-                  </div>
-                  <label style={{ position: 'relative', display: 'inline-block', width: '40px', height: '20px' }}>
-                    <input 
-                      type="checkbox" 
-                      checked={simulateSuccess} 
-                      onChange={(e) => setSimulateSuccess(e.target.checked)}
-                      style={{ opacity: 0, width: 0, height: 0 }}
-                    />
-                    <span style={{
-                      position: 'absolute', cursor: 'pointer', top: 0, left: 0, right: 0, bottom: 0,
-                      backgroundColor: simulateSuccess ? 'var(--success)' : 'var(--danger)',
-                      transition: '.3s', borderRadius: '20px'
-                    }}>
-                      <span style={{
-                        position: 'absolute', content: '""', height: '14px', width: '14px', left: simulateSuccess ? '22px' : '4px', bottom: '3px',
-                        backgroundColor: 'white', transition: '.3s', borderRadius: '50%'
-                      }} />
-                    </span>
-                  </label>
-                </div>
-              )}
-
               {/* Submit Buttons */}
               <button 
                 type="submit" 
@@ -377,29 +426,77 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose, o
             </form>
           )}
 
-          {/* STEP 2: SIMULATING */}
+          {/* STEP 2: SIMULATING (Interactive Payment Gateway Simulator) */}
           {step === 'simulating' && (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '3rem 1rem', textAlign: 'center', gap: '1.5rem' }}>
-              <div style={{ position: 'relative' }}>
-                <Loader2 size={64} className="animate-spin" style={{ color: 'var(--primary)' }} />
-                <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }}>
-                  {paymentMethod === 'gcash' ? <Smartphone size={24} style={{ color: '#0055EE' }} /> : <CreditCard size={24} style={{ color: 'var(--primary)' }} />}
+            <div style={{ display: 'flex', flexDirection: 'column', fontFamily: 'var(--font-display)', alignItems: 'center', justifyContent: 'center', padding: '1.5rem 0.5rem', textAlign: 'center', gap: '1.25rem' }}>
+              <div 
+                style={{ 
+                  background: paymentMethod === 'gcash' ? 'rgba(0, 85, 238, 0.05)' : 'rgba(212, 175, 55, 0.05)',
+                  border: `1px solid ${paymentMethod === 'gcash' ? '#0055EE' : 'var(--primary)'}`,
+                  borderRadius: 'var(--radius-md)',
+                  padding: '1.25rem',
+                  width: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '0.75rem'
+                }}
+              >
+                {paymentMethod === 'gcash' ? (
+                  <Smartphone size={32} style={{ color: '#0055EE' }} />
+                ) : (
+                  <CreditCard size={32} style={{ color: 'var(--primary)' }} />
+                )}
+                
+                <h3 style={{ fontSize: '1.2rem', fontWeight: '700' }}>
+                  {paymentMethod === 'gcash' ? 'GCash Secure Checkout' : 'Secure Card Gateway'}
+                </h3>
+                
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  Merchant: <strong style={{ color: 'var(--text-primary)' }}>Bistro Noir</strong>
+                </div>
+                
+                <div style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--primary)' }}>
+                  {formatPrice(finalTotal)}
                 </div>
               </div>
-              <div>
-                <h3 style={{ fontSize: '1.25rem', fontWeight: '600', marginBottom: '0.5rem' }}>
-                  Processing {paymentMethod === 'gcash' ? 'GCash' : 'Card'} Payment...
-                </h3>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                  Do not refresh this page or close your browser. We are connecting to the secure gateway.
-                </p>
-              </div>
+
+              {isSubmitting ? (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', padding: '1rem' }}>
+                  <Loader2 size={36} className="animate-spin" style={{ color: 'var(--primary)' }} />
+                  <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Authorizing transaction...</span>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
+                    Select an outcome to simulate the bank/gateway response:
+                  </div>
+                  
+                  <button 
+                    className="btn btn-primary" 
+                    onClick={handleAuthorizePayment}
+                    style={{ background: 'var(--success)', color: 'white', padding: '0.75rem', width: '100%', boxShadow: 'none' }}
+                    onMouseOver={(e) => e.currentTarget.style.filter = 'brightness(1.1)'}
+                    onMouseOut={(e) => e.currentTarget.style.filter = 'none'}
+                  >
+                    Authorize / Pay Now
+                  </button>
+                  
+                  <button 
+                    className="btn btn-danger" 
+                    onClick={handleDeclinePayment}
+                    style={{ padding: '0.75rem', width: '100%' }}
+                  >
+                    Decline / Cancel Payment
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
           {/* STEP 3: SUCCESS */}
           {step === 'success' && (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem 1rem', textAlign: 'center', gap: '1.25rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', fontFamily: 'var(--font-display)', alignItems: 'center', justifyContent: 'center', padding: '2rem 1rem', textAlign: 'center', gap: '1.25rem' }}>
               <CheckCircle2 size={64} style={{ color: 'var(--success)' }} />
               <div>
                 <h3 className="serif-title" style={{ fontSize: '1.4rem', color: 'var(--success)', marginBottom: '0.5rem' }}>
@@ -423,7 +520,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose, o
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
                     <span style={{ color: 'var(--text-secondary)' }}>Payment Method:</span>
-                    <span style={{ color: 'var(--text-primary)', fontWeight: '600', textTransform: 'uppercase' }}>{paymentMethod}</span>
+                    <span style={{ color: 'var(--text-primary)', fontWeight: '600', textTransform: 'uppercase' }}>{payMethodName(paymentMethod)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: 'var(--text-secondary)' }}>Payment Status:</span>
@@ -441,7 +538,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose, o
 
           {/* STEP 4: FAILURE */}
           {step === 'failure' && (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem 1rem', textAlign: 'center', gap: '1.25rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', fontFamily: 'var(--font-display)', alignItems: 'center', justifyContent: 'center', padding: '2rem 1rem', textAlign: 'center', gap: '1.25rem' }}>
               <XCircle size={64} style={{ color: 'var(--danger)' }} />
               <div>
                 <h3 style={{ fontSize: '1.25rem', fontWeight: '600', color: 'var(--danger)', marginBottom: '0.5rem' }}>
@@ -454,7 +551,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose, o
               <div style={{ display: 'flex', gap: '0.5rem', width: '100%' }}>
                 <button 
                   className="btn btn-secondary" 
-                  onClick={() => setStep('form')}
+                  onClick={() => setStep(desktopCheckoutData ? 'simulating' : 'form')}
                   style={{ flexGrow: 1, padding: '0.8rem' }}
                 >
                   Try Again
@@ -475,3 +572,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose, o
     </div>
   );
 };
+
+function payMethodName(method: 'gcash' | 'card' | 'cash') {
+  if (method === 'gcash') return 'GCash';
+  if (method === 'card') return 'Card';
+  return 'Cash';
+}

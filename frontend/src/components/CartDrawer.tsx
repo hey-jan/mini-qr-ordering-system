@@ -80,10 +80,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, onCheck
             cart.map((item) => (
               <div 
                 key={item.product.id} 
-                className="glass-card" 
+                className="glass-card cart-item-card" 
                 style={{ 
                   padding: '1rem', 
                   display: 'flex', 
+                  flexDirection: 'row',
                   gap: '0.75rem', 
                   alignItems: 'center',
                   background: 'rgba(255, 255, 255, 0.02)'
@@ -123,7 +124,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, onCheck
                 {/* Remove Button */}
                 <button 
                   onClick={() => removeFromCart(item.product.id)}
-                  style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--danger)', opacity: 0.7, padding: '0.5rem' }}
+                  style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'white', opacity: 0.7, padding: '0.5rem' }}
                   onMouseOver={(e) => e.currentTarget.style.opacity = '1'}
                   onMouseOut={(e) => e.currentTarget.style.opacity = '0.7'}
                 >
