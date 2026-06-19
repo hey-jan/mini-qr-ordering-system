@@ -29,7 +29,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, 
           onMouseOver={(e) => e.currentTarget.style.transform = 'scale(1.05)'}
           onMouseOut={(e) => e.currentTarget.style.transform = 'scale(1)'}
         />
-        
         {/* Availability Badge */}
         {!product.is_available && (
           <div style={{
@@ -42,7 +41,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, 
             fontWeight: 'bold',
             padding: '0.25rem 0.5rem',
             borderRadius: 'var(--radius-sm)',
-            textTransform: 'uppercase'
+            textTransform: 'uppercase',
+            zIndex: 2
           }}>
             Sold Out
           </div>
@@ -50,33 +50,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, 
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, gap: '0.25rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-          <h3 style={{ fontSize: '1.05rem', fontWeight: '600', color: 'var(--text-primary)' }}>{product.name}</h3>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', marginBottom: '1rem', width: '100%' }}>
           <span style={{ 
             color: 'var(--primary)', 
             fontWeight: '700', 
             fontSize: '1.05rem',
-            whiteSpace: 'nowrap'
+            alignSelf: 'flex-start'
           }}>
             {formatPrice(product.price)}
           </span>
+          <h3 style={{ fontSize: '1.05rem', fontWeight: '600', color: 'var(--text-primary)', margin: 0, alignSelf: 'flex-start' }}>{product.name}</h3>
         </div>
-        
-        <p style={{ 
-          color: 'var(--text-secondary)', 
-          fontSize: '0.85rem',
-          lineHeight: '1.4',
-          marginBottom: '1rem',
-          marginTop: '0.25rem',
-          display: '-webkit-box',
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: 'vertical',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          flexGrow: 1
-        }}>
-          {product.description}
-        </p>
 
         <button
           className={`btn ${isAdded ? 'btn-secondary' : 'btn-primary'}`}
