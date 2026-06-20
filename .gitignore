@@ -25,3 +25,6 @@ out/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Generated QR Codes
+qr_codes/

@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'bistro-noir-super-secret-key-12345';
+const JWT_SECRET = process.env.JWT_SECRET || 'nero-super-secret-key-12345';
 
 // 1. Password Hashing & Verification (PBKDF2)
 function hashPassword(password) {
