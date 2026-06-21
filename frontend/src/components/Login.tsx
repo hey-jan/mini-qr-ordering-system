@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Lock, User, Loader2, AlertCircle } from 'lucide-react';
+import { API_BASE_URL } from '../config';
 
 interface LoginProps {
   onLoginSuccess: (token: string) => void;
@@ -17,7 +18,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
     setLoading(true);
 
     try {
-      const response = await fetch('http://localhost:5000/api/auth/login', {
+      const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password })
@@ -60,21 +61,18 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         }}
       >
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <div 
+          <img 
+            src="/images/logo.png" 
+            alt="Nero Logo" 
             style={{ 
-              background: 'var(--primary-light)', 
-              width: '48px', 
-              height: '48px', 
-              borderRadius: '50%', 
-              display: 'inline-flex', 
-              alignItems: 'center', 
-              justifyContent: 'center',
+              width: '56px', 
+              height: '56px', 
+              objectFit: 'cover', 
+              borderRadius: 'var(--radius-sm)', 
               border: '1px solid rgba(212, 175, 55, 0.2)',
               marginBottom: '1rem'
-            }}
-          >
-            <Lock size={20} style={{ color: 'var(--primary)' }} />
-          </div>
+            }} 
+          />
           <h2 style={{ fontSize: '1.5rem', fontWeight: '700', marginBottom: '0.25rem' }}>Admin Portal Login</h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>
             Please authenticate to access the order console

@@ -3,6 +3,7 @@ import type { Product } from '../types';
 import { ProductCard } from './ProductCard';
 import { useCart } from '../context/CartContext';
 import { Search } from 'lucide-react';
+import { API_BASE_URL } from '../config';
 
 export const Menu: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
@@ -19,7 +20,7 @@ export const Menu: React.FC = () => {
     setError(null);
     try {
       // Fetch products from the backend API
-      const response = await fetch('http://localhost:5000/api/products');
+      const response = await fetch(`${API_BASE_URL}/api/products`);
       if (!response.ok) {
         throw new Error('Could not fetch products from the server.');
       }
@@ -36,8 +37,14 @@ export const Menu: React.FC = () => {
     fetchProducts();
   }, []);
 
-  // Categories list
-  const categories = ['All', ...Array.from(new Set(products.map((p) => p.category)))];
+  // Categories list - Ordered to place 'Mains' beside 'All'
+  const rawCategories = Array.from(new Set(products.map((p) => p.category)));
+  const orderedCategories = ['All', 'Mains', 'Burgers', 'Sides', 'Drinks', 'Desserts'];
+  const categories = [
+    'All',
+    ...orderedCategories.filter(cat => cat !== 'All' && rawCategories.includes(cat)),
+    ...rawCategories.filter(cat => !orderedCategories.includes(cat))
+  ];
 
   // Filter products
   const filteredProducts = products.filter((product) => {

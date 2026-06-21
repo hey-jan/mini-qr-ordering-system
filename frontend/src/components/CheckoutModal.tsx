@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useCart } from '../context/CartContext';
 import { X, CreditCard, Smartphone, Banknote, Loader2, CheckCircle2, XCircle } from 'lucide-react';
+import { API_BASE_URL } from '../config';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -131,7 +132,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
     try {
       // 1. Submit order to backend
-      const response = await fetch('http://localhost:5000/api/orders', {
+      const response = await fetch(`${API_BASE_URL}/api/orders`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(orderPayload)
@@ -148,7 +149,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
       // 2. If payment was successful, update payment status in database
       if (finalPaymentStatus === 'paid') {
-        const updateResponse = await fetch(`http://localhost:5000/api/orders/${orderId}/status`, {
+        const updateResponse = await fetch(`${API_BASE_URL}/api/orders/${orderId}/status`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ payment_status: 'paid' })
@@ -401,8 +402,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     />
                     <Banknote size={18} style={{ color: 'var(--success)' }} />
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      <span style={{ fontSize: '0.9rem', fontWeight: '600' }}>Cash on Delivery / Counter</span>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Pay when served or at the register</span>
+                      <span style={{ fontSize: '0.9rem', fontWeight: '600' }}>Cash / Pay at Counter</span>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Pay at the register or when your order is served</span>
                     </div>
                   </label>
                 </div>
@@ -453,7 +454,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 </h3>
                 
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                  Merchant: <strong style={{ color: 'var(--text-primary)' }}>Bistro Noir</strong>
+                  Merchant: <strong style={{ color: 'var(--text-primary)' }}>Nero</strong>
                 </div>
                 
                 <div style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--primary)' }}>

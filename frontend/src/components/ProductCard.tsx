@@ -18,16 +18,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, 
     <div className={`glass-card ${!product.is_available ? 'opacity-50' : ''}`} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 'var(--radius-sm)', aspectRatio: '16/10', marginBottom: '1rem' }}>
         <img 
-          src={product.image_url || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600'} 
+          src={product.image_url || '/images/default-food.png'} 
           alt={product.name}
           style={{ 
             width: '100%', 
             height: '100%', 
-            objectFit: 'cover',
-            transition: 'transform 0.3s ease'
+            objectFit: 'cover'
           }}
-          onMouseOver={(e) => e.currentTarget.style.transform = 'scale(1.05)'}
-          onMouseOut={(e) => e.currentTarget.style.transform = 'scale(1)'}
         />
         {/* Availability Badge */}
         {!product.is_available && (
@@ -81,7 +78,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart, 
             </>
           ) : (
             <>
-              <Plus size={16} /> Add to Cart
+              <Plus size={16} /> Add <span className="hide-mobile">to Cart</span>
             </>
           )}
         </button>

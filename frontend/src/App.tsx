@@ -7,9 +7,7 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { Login } from './components/Login';
 import { 
   ShoppingBag, 
-  UtensilsCrossed, 
   Check, 
-  Settings, 
   ArrowLeft, 
   Minus, 
   Plus, 
@@ -28,7 +26,18 @@ function MainAppContent() {
   } = useCart();
   
   // Navigation State: 'customer' or 'admin'
-  const [viewMode, setViewMode] = useState<'customer' | 'admin'>('customer');
+  const [viewMode, setViewMode] = useState<'customer' | 'admin'>(() => {
+    return window.location.pathname === '/admin' ? 'admin' : 'customer';
+  });
+
+  // Sync browser history (back/forward navigation)
+  useEffect(() => {
+    const handlePopstate = () => {
+      setViewMode(window.location.pathname === '/admin' ? 'admin' : 'customer');
+    };
+    window.addEventListener('popstate', handlePopstate);
+    return () => window.removeEventListener('popstate', handlePopstate);
+  }, []);
   
   // Auth State
   const [adminToken, setAdminToken] = useState<string | null>(() => {
@@ -44,6 +53,7 @@ function MainAppContent() {
     setAdminToken(null);
     localStorage.removeItem('admin_token');
     setViewMode('customer');
+    window.history.pushState({}, '', '/');
   };
   
   // Modals
@@ -122,11 +132,19 @@ function MainAppContent() {
       <header className="glass app-header">
         {/* Logo / Title */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={{ background: 'var(--primary-light)', padding: '0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(212, 175, 55, 0.2)' }}>
-            <UtensilsCrossed size={22} style={{ color: 'var(--primary)' }} />
-          </div>
+          <img 
+            src="/images/logo.png" 
+            alt="Nero Logo" 
+            style={{ 
+              width: '38px', 
+              height: '38px', 
+              objectFit: 'cover', 
+              borderRadius: 'var(--radius-sm)', 
+              border: '1px solid rgba(212, 175, 55, 0.2)' 
+            }} 
+          />
           <div>
-            <h1 className="serif-title" style={{ fontSize: '1.4rem', lineHeight: '1' }}>Bistro Noir</h1>
+            <h1 className="serif-title" style={{ fontSize: '1.4rem', lineHeight: '1' }}>Nero</h1>
             <span style={{ fontSize: '0.65rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.15em', fontWeight: 600 }}>
               {viewMode === 'customer' ? 'Premium Dining' : 'Management Portal'}
             </span>
@@ -146,24 +164,24 @@ function MainAppContent() {
               )}
 
               {/* Cart Button (Header) */}
-              {cartCount > 0 && (
-                <button 
-                  className="btn btn-primary header-cart-btn"
-                  onClick={() => setIsCartOpen(true)}
-                  style={{ 
-                    position: 'relative', 
-                    padding: '0', 
-                    width: '38px', 
-                    height: '38px', 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'center',
-                    borderRadius: 'var(--radius-sm)',
-                    background: 'var(--primary)',
-                    border: 'none'
-                  }}
-                >
-                  <ShoppingBag size={18} style={{ color: '#000000' }} />
+              <button 
+                className="btn btn-primary header-cart-btn"
+                onClick={() => setIsCartOpen(true)}
+                style={{ 
+                  position: 'relative', 
+                  padding: '0', 
+                  width: '38px', 
+                  height: '38px', 
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  justifyContent: 'center',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--primary)',
+                  border: 'none'
+                }}
+              >
+                <ShoppingBag size={18} style={{ color: '#000000' }} />
+                {cartCount > 0 && (
                   <span style={{ 
                     position: 'absolute', 
                     top: '-6px', 
@@ -182,23 +200,16 @@ function MainAppContent() {
                   }}>
                     {cartCount}
                   </span>
-                </button>
-              )}
-              
-              {/* Go to Admin Toggle */}
-              <button 
-                className="btn btn-secondary btn-icon"
-                onClick={() => setViewMode('admin')}
-                title="Admin Dashboard"
-                style={{ width: '38px', height: '38px' }}
-              >
-                <Settings size={18} />
+                )}
               </button>
             </>
           ) : (
             <button 
               className="btn btn-secondary"
-              onClick={() => setViewMode('customer')}
+              onClick={() => {
+                setViewMode('customer');
+                window.history.pushState({}, '', '/');
+              }}
               style={{ padding: '0.5rem 1rem', fontSize: '0.8rem', gap: '0.5rem' }}
             >
               <ArrowLeft size={14} />
@@ -478,6 +489,44 @@ function MainAppContent() {
             onOrderSuccess={handleOrderSuccess}
             desktopCheckoutData={desktopCheckoutData}
           />
+
+          {/* Footer with Staff Portal Link */}
+          <footer style={{
+            marginTop: '4rem',
+            padding: '2rem 1.5rem',
+            borderTop: '1px solid var(--border)',
+            textAlign: 'center',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '0.5rem',
+            color: 'var(--text-secondary)',
+            fontSize: '0.8rem'
+          }}>
+            <span>© {new Date().getFullYear()} Nero. All rights reserved.</span>
+            <button 
+              onClick={() => {
+                setViewMode('admin');
+                window.history.pushState({}, '', '/admin');
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--primary)',
+                cursor: 'pointer',
+                fontSize: '0.75rem',
+                textTransform: 'uppercase',
+                letterSpacing: '0.08em',
+                fontWeight: '600',
+                transition: 'color 0.2s ease',
+                marginTop: '0.25rem'
+              }}
+              onMouseOver={(e) => e.currentTarget.style.color = 'var(--primary-hover)'}
+              onMouseOut={(e) => e.currentTarget.style.color = 'var(--primary)'}
+            >
+              Admin Login
+            </button>
+          </footer>
         </div>
       ) : (
         <main style={{ flexGrow: 1, padding: '0 1.5rem' }}>
